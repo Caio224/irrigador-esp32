@@ -1,0 +1,13 @@
+# dados gerados pelo servidor local (o exemplo fica em dados/)
+servidor/dados.csv
+__pycache__/
+*.pyc
+# arquivos locais do KiCad e do FreeCAD
+*.kicad_prl
+*-backups/
+.history/
+*.FCBak
+# credenciais: nunca versionar
+secrets.h
+*.env
+.DS_Store

@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Irrigador ESP32</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1b1f24;--mut:#5d6672;--bd:#d9dde3;--ac:#0b6e4f;--h:#1f6feb;--t:#d9480f;--ev:#0b6e4f;--bad:#c62828}
+@media(prefers-color-scheme:dark){:root{--bg:#14171a;--card:#1d2125;--tx:#e8eaed;--mut:#9aa3ad;--bd:#31373d;--ac:#3ec28f;--h:#5aa2ff;--t:#ff8a50;--ev:#3ec28f;--bad:#ff6b6b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:16px}
+header{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+h1{font-size:20px;margin:0;flex:1}
+.pill{padding:3px 10px;border-radius:99px;border:1px solid var(--bd);font-size:13px;color:var(--mut)}
+.pill.on{color:var(--ac);border-color:var(--ac)} .pill.off{color:var(--bad);border-color:var(--bad)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px;margin-bottom:14px}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.big div{border:1px solid var(--bd);border-radius:8px;padding:10px}
+.big small{color:var(--mut);display:block}
+.big b{font-size:28px;font-variant-numeric:tabular-nums}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+button,a.btn{font:inherit;font-size:14px;padding:6px 12px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx);cursor:pointer;text-decoration:none}
+button.sel{background:var(--ac);border-color:var(--ac);color:#fff}
+.sp{flex:1}
+.leg span{margin-right:14px;font-size:13px}
+.wrap{position:relative}
+canvas{width:100%;height:300px;display:block}
+#tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--bd);border-radius:6px;padding:4px 8px;font-size:12px;display:none;white-space:nowrap}
+.tw{max-height:240px;overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--bd);white-space:nowrap}
+th{position:sticky;top:0;background:var(--card)}
+h2{font-size:15px;margin:0 0 8px}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Irrigador automático (ESP32)</h1>
+  <span class="pill" id="conn">sem dados</span>
+</header>
+
+<div class="card big">
+  <div><small>Umidade do solo</small><b id="vh">--</b></div>
+  <div><small>Temperatura</small><b id="vt">--</b></div>
+  <div><small>Estado</small><b id="ve">--</b></div>
+  <div><small>Modo</small><b id="vm">--</b></div>
+  <div><small>Último dado</small><b id="vu" style="font-size:18px">--</b></div>
+</div>
+
+<div class="card">
+  <div class="bar">
+    <button data-h="1">1 h</button><button data-h="6">6 h</button><button data-h="24" class="sel">24 h</button><button data-h="168">7 dias</button><button data-h="0">Tudo</button>
+    <span class="sp"></span>
+    <a class="btn" href="/dados.csv">Baixar CSV</a>
+  </div>
+  <div class="leg"><span style="color:var(--h)">&#9632; Umidade (%) - eixo esquerdo</span><span style="color:var(--t)">&#9632; Temperatura (°C) - eixo direito</span><span style="color:var(--ev)">| válvula (abre/fecha)</span></div>
+  <div class="wrap"><canvas id="cv"></canvas><div id="tip"></div></div>
+</div>
+
+<div class="card">
+  <h2>Eventos da válvula</h2>
+  <div class="tw"><table><thead><tr><th>Data/hora</th><th>Evento</th><th>Umid. (%)</th><th>Modo</th></tr></thead><tbody id="tb"></tbody></table></div>
+</div>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+let rows=[], horas=24, ultimo="";
+const toDate=s=>new Date(s.replace(" ","T"));
+
+async function buscar(){
+  try{
+    const r=await fetch("/api/dados"+(ultimo?"?desde="+encodeURIComponent(ultimo):""));
+    const novos=await r.json();
+    if(novos.length){rows=rows.concat(novos); ultimo=rows[rows.length-1].data_hora;}
+    atualizar();
+  }catch(e){ $("conn").textContent="servidor inacessível"; $("conn").className="pill off"; }
+}
+
+function atualizar(){
+  const leit=rows.filter(r=>r.tipo==="leitura"||r.umidade_pct!=="");
+  const u=leit[leit.length-1];
+  if(u){
+    $("vh").textContent=u.umidade_pct!==""?u.umidade_pct+" %":"--";
+    $("vt").textContent=u.temperatura_c!==""?u.temperatura_c+" °C":"--";
+    $("ve").textContent=u.estado||"--"; $("vm").textContent=u.modo||"--";
+  }
+  if(rows.length){
+    const seg=Math.round((Date.now()-toDate(rows[rows.length-1].data_hora))/1000);
+    $("vu").textContent=seg<90?"há "+seg+" s":seg<5400?"há "+Math.round(seg/60)+" min":rows[rows.length-1].data_hora;
+    const on=seg<45;
+    $("conn").textContent=on?"ESP32 online":"ESP32 sem enviar"; $("conn").className="pill "+(on?"on":"off");
+  }
+  tabela(); desenhar();
+}
+
+function tabela(){
+  const ev=rows.filter(r=>r.tipo==="evento").slice(-100).reverse();
+  $("tb").innerHTML="";
+  ev.forEach(r=>{
+    const tr=document.createElement("tr");
+    [r.data_hora,r.detalhe,r.umidade_pct,r.modo].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td)});
+    $("tb").appendChild(tr);
+  });
+}
+
+// ---------- gráfico ----------
+let pts=[], geom=null;
+function desenhar(){
+  const cv=$("cv"),dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+  cv.width=W*dpr; cv.height=H*dpr;
+  const g=cv.getContext("2d"); g.scale(dpr,dpr); g.clearRect(0,0,W,H);
+  const st=getComputedStyle(document.documentElement), c=n=>st.getPropertyValue(n).trim();
+  const fim=Date.now(), ini=horas?fim-horas*3600e3:(rows.length?toDate(rows[0].data_hora).getTime():fim-3600e3);
+  pts=rows.filter(r=>r.tipo==="leitura"&&r.umidade_pct!==""&&toDate(r.data_hora)>=ini)
+          .map(r=>({x:toDate(r.data_hora).getTime(),h:+r.umidade_pct,t:r.temperatura_c===""?null:+r.temperatura_c,s:r.data_hora}));
+  const evs=rows.filter(r=>r.tipo==="evento"&&/aberta|fechada/i.test(r.detalhe)&&toDate(r.data_hora)>=ini);
+  const L=40,R=40,T=10,B=24,pw=W-L-R,ph=H-T-B;
+  const ts=pts.map(p=>p.t).filter(v=>v!==null);
+  let tmin=ts.length?Math.floor(Math.min(...ts)-2):15, tmax=ts.length?Math.ceil(Math.max(...ts)+2):40;
+  if(tmax-tmin<10) tmax=tmin+10;
+  const X=v=>L+pw*(v-ini)/(fim-ini), YH=v=>T+ph*(1-v/100), YT=v=>T+ph*(1-(v-tmin)/(tmax-tmin));
+  g.font="11px system-ui"; g.lineWidth=1;
+  for(let v=0;v<=100;v+=25){g.strokeStyle=c("--bd");g.beginPath();g.moveTo(L,YH(v));g.lineTo(W-R,YH(v));g.stroke();
+    g.fillStyle=c("--h");g.textAlign="right";g.fillText(v,L-6,YH(v)+4);
+    const tv=tmin+(tmax-tmin)*v/100; g.fillStyle=c("--t");g.textAlign="left";g.fillText(tv.toFixed(0),W-R+6,YH(v)+4);}
+  // eixo do tempo
+  g.fillStyle=c("--mut"); g.textAlign="center";
+  for(let i=0;i<=5;i++){const v=ini+(fim-ini)*i/5,d=new Date(v);
+    const txt=horas>=24||!horas?d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})+" "+d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
+    g.fillText(txt,Math.min(Math.max(X(v),L+20),W-R-20),H-6);}
+  // eventos da válvula
+  g.setLineDash([4,3]); g.strokeStyle=c("--ev");
+  evs.forEach(e=>{const x=X(toDate(e.data_hora));g.beginPath();g.moveTo(x,T);g.lineTo(x,T+ph);g.stroke();});
+  g.setLineDash([]);
+  // séries (quebra a linha se ficar mais de 5 min sem dados)
+  const serie=(f,Y,cor)=>{g.strokeStyle=cor;g.lineWidth=2;g.beginPath();let prev=null;
+    pts.forEach(p=>{const v=f(p); if(v===null){prev=null;return;}
+      if(prev===null||p.x-prev>300e3) g.moveTo(X(p.x),Y(v)); else g.lineTo(X(p.x),Y(v)); prev=p.x;});
+    g.stroke();};
+  serie(p=>p.h,YH,c("--h")); serie(p=>p.t,YT,c("--t"));
+  if(!pts.length){g.fillStyle=c("--mut");g.textAlign="center";g.fillText("Sem leituras neste período",W/2,H/2);}
+  geom={L,R,ini,fim,pw,YH,YT,X};
+}
+
+const tip=$("tip"), cv=$("cv");
+cv.addEventListener("mousemove",e=>{
+  if(!geom||!pts.length) return tip.style.display="none";
+  const b=cv.getBoundingClientRect(), x=e.clientX-b.left;
+  let best=null,bd=1e18; pts.forEach(p=>{const d=Math.abs(geom.X(p.x)-x); if(d<bd){bd=d;best=p;}});
+  if(!best||bd>30) return tip.style.display="none";
+  tip.innerHTML=best.s+"<br>Umidade: "+best.h.toFixed(1)+" %"+(best.t!==null?"<br>Temp.: "+best.t.toFixed(1)+" °C":"");
+  tip.style.display="block"; tip.style.left=Math.min(geom.X(best.x)+10,b.width-140)+"px"; tip.style.top="10px";
+});
+cv.addEventListener("mouseleave",()=>tip.style.display="none");
+
+document.querySelectorAll("button[data-h]").forEach(b=>b.onclick=()=>{
+  horas=+b.dataset.h; document.querySelectorAll("button[data-h]").forEach(x=>x.classList.toggle("sel",x===b)); desenhar();});
+window.addEventListener("resize",desenhar);
+
+buscar(); setInterval(buscar,5000); setInterval(atualizar,1000*15);
+</script>
+</body>
+</html>
