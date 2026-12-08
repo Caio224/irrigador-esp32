@@ -83,7 +83,7 @@ cd servidor
 python3 servidor.py 8000 SEU-TOKEN      # no Windows: py servidor.py 8000 SEU-TOKEN
 ```
 
-O programa mostra o endereço do computador. Coloque-o em `SERVIDOR_URL` (por exemplo `http://192.168.0.23:8000/api/dados`) e use o mesmo token em `SERVIDOR_TOKEN`. Abra o site em `http://IP-DO-COMPUTADOR:8000`, e não o arquivo `index.html` direto. O ESP32 e o computador precisam estar na mesma rede.
+Troque `SEU-TOKEN` por um token só seu, com pelo menos 8 caracteres: o servidor não inicia sem ele, nem com valores de exemplo. O programa mostra o endereço do computador. Coloque-o em `SERVIDOR_URL` (por exemplo `http://192.168.0.23:8000/api/dados`) e use o mesmo token em `SERVIDOR_TOKEN` no firmware. Abra o site em `http://IP-DO-COMPUTADOR:8000`, e não o arquivo `index.html` direto. O ESP32 e o computador precisam estar na mesma rede.
 
 ![Página do servidor](hardware/fotos/grafico_temperatura_umidade.png)
 

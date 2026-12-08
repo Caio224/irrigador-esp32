@@ -3,8 +3,9 @@
 Servidor do irrigador: recebe os dados do ESP32 por Wi-Fi (HTTP POST),
 grava em dados.csv e serve o site com o grafico.
 
-Uso:   python3 servidor.py [porta] [token]
-Padrao: porta 8000, token "troque-este-token" (o mesmo do firmware).
+Uso:   python3 servidor.py [porta] SEU-TOKEN
+O token e obrigatorio (minimo de 8 caracteres) e deve ser o mesmo do firmware
+(SERVIDOR_TOKEN). Tambem pode ser passado pela variavel IRRIGADOR_TOKEN.
 Nao precisa instalar nada (so a biblioteca padrao do Python 3).
 """
 import csv, json, os, socket, sys, threading
@@ -13,7 +14,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 PORTA = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
-TOKEN = sys.argv[2] if len(sys.argv) > 2 else os.environ.get("IRRIGADOR_TOKEN", "troque-este-token")
+TOKEN = sys.argv[2] if len(sys.argv) > 2 else os.environ.get("IRRIGADOR_TOKEN", "")
+TOKENS_PROIBIDOS = {"troque-este-token", "SEU-TOKEN", "SEU_TOKEN_DO_SERVIDOR", "token", "12345678"}
 PASTA = os.path.dirname(os.path.abspath(__file__))
 ARQ_CSV = os.path.join(PASTA, "dados.csv")
 CAMPOS = ["data_hora", "tipo", "umidade_pct", "temperatura_c", "estado", "modo", "detalhe"]
@@ -122,12 +124,16 @@ def ips():
 
 
 if __name__ == "__main__":
+    if len(TOKEN) < 8 or TOKEN in TOKENS_PROIBIDOS:
+        sys.exit("Erro: defina um token proprio de pelo menos 8 caracteres.\n"
+                 "Exemplo: python3 servidor.py 8000 meu-token-secreto\n"
+                 "Use o mesmo valor em SERVIDOR_TOKEN no firmware.")
     carregar()
     print("Servidor do irrigador em execucao. %d registros carregados." % len(linhas))
     for ip in ips():
         print("  Site:             http://%s:%d" % (ip, PORTA))
         print("  URL para o ESP32: http://%s:%d/api/dados" % (ip, PORTA))
-    print("  Token: %s" % TOKEN)
+    print("  Token definido (%d caracteres)" % len(TOKEN))
     print("Ctrl+C para parar.\n")
     try:
         ThreadingHTTPServer(("0.0.0.0", PORTA), H).serve_forever()

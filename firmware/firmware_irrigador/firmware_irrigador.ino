@@ -29,7 +29,7 @@ char pass[] = "SENHA_DA_REDE_WIFI";
 // ======================= SERVIDOR DE DADOS (GRAFICO + CSV) =======================
 // IP do computador que roda servidor.py (veja o IP com ipconfig / ifconfig)
 const char* SERVIDOR_URL   = "http://192.168.0.100:8000/api/dados";
-const char* SERVIDOR_TOKEN = "troque-este-token";   // o mesmo valor de servidor.py
+const char* SERVIDOR_TOKEN = "SEU_TOKEN_DO_SERVIDOR";   // o mesmo token usado ao iniciar servidor.py
 constexpr uint32_t INTERVALO_SERVIDOR_MS = 10UL * 1000UL;
 constexpr uint32_t PAUSA_FALHA_SERVIDOR_MS = 60UL * 1000UL;  // evita travar o laco se o servidor estiver desligado
 uint32_t servidorPausadoAte = 0;
