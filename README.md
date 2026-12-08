@@ -114,4 +114,4 @@ O registro tem 7 ciclos de irrigação. Seis foram encerrados pela proteção de
 
 ## Licença
 
-Defina a licença do projeto antes de publicá-lo.
+Distribuído sob a licença MIT (veja o arquivo `LICENSE`). O sistema controla uma válvula de água e é um projeto acadêmico: teste-o com cuidado antes de qualquer uso sem supervisão.
